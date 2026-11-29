@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.aistudio/
+assets/.aistudio/
+deploy_to_mindhive_folder.py
+upload_to_sftp.py

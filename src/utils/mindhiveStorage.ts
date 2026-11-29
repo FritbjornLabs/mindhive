@@ -1,0 +1,702 @@
+import JSZip from 'jszip';
+import { TranscriptEntry, VehicleObserved, IndividualObserved, SignageAndSurroundings, AcousticSoundEvent, SituationTelemetry } from '../types';
+
+export interface MindHiveSessionMeta {
+  sessionId?: string;
+  sourceTitle?: string;
+  duration?: string;
+  date?: string;
+  speakerCount?: number;
+  vehiclesObserved?: VehicleObserved[];
+  individualsObserved?: IndividualObserved[];
+  signageAndSurroundings?: SignageAndSurroundings[];
+  ocrText?: string;
+  visualSummary?: string;
+  acousticEvents?: AcousticSoundEvent[];
+  telemetry?: SituationTelemetry;
+}
+
+// Download helper with explicit file name
+export const downloadFile = (data: Blob | string, fileName: string, mimeType = 'text/plain') => {
+  try {
+    const blob = typeof data === 'string' ? new Blob([data], { type: mimeType }) : data;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    setTimeout(() => {
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 1000);
+    return true;
+  } catch (error) {
+    console.error('Failed to trigger download:', error);
+    return false;
+  }
+};
+
+// Generate timestamp string for file naming (e.g., 2026-08-22_14-30-00)
+export const getMindHiveTimestamp = (): string => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  const hours = String(now.getHours()).padStart(2, '0');
+  const minutes = String(now.getMinutes()).padStart(2, '0');
+  const seconds = String(now.getSeconds()).padStart(2, '0');
+  return `${year}-${month}-${day}_${hours}-${minutes}-${seconds}`;
+};
+
+// Generate formatted plain text transcript log
+export const formatMindHiveTranscriptLog = (
+  entries: TranscriptEntry[],
+  rawTranscript: string,
+  meta?: MindHiveSessionMeta
+): string => {
+  const now = new Date().toLocaleString();
+  const title = meta?.sourceTitle || 'Active Recording Session';
+  const duration = meta?.duration || 'Continuous Stream';
+
+  const lines: string[] = [
+    '========================================================================',
+    '        MINDHIVE SITUATIONAL MEMORY & VERBATIM EVIDENCE LOG             ',
+    '========================================================================',
+    `Generated:     ${now}`,
+    `Session Title: ${title}`,
+    `Duration:      ${duration}`,
+    `Total Entries: ${entries.length}`,
+    '========================================================================\n',
+  ];
+
+  if (meta?.telemetry) {
+    lines.push('--- TELEMETRY & GPS STAMP ---');
+    lines.push(`Location: ${meta.telemetry.addressLandmark || 'Geocoded position'}`);
+    if (meta.telemetry.latitude && meta.telemetry.longitude) {
+      lines.push(`GPS: ${meta.telemetry.latitude.toFixed(6)}°, ${meta.telemetry.longitude.toFixed(6)}° (±${meta.telemetry.accuracyMeters || 5}m)`);
+    }
+    lines.push(`Integrity Hash: ${meta.telemetry.integrityHash}`);
+    lines.push('------------------------------------------------------------------------\n');
+  }
+
+  lines.push('--- VERBATIM TRANSCRIPT CHRONOLOGY ---\n');
+
+  if (entries.length > 0) {
+    entries.forEach((entry, idx) => {
+      const spk = entry.speaker ? `[${entry.speaker}]` : '[Speaker]';
+      const time = entry.timestamp ? `(${entry.timestamp})` : `(${idx + 1})`;
+      const vNote = entry.visualNote ? ` [Visual: ${entry.visualNote}]` : '';
+      const aNote = entry.acousticNote ? ` [Sound: ${entry.acousticNote}]` : '';
+      lines.push(`${time} ${spk}: ${entry.text}${vNote}${aNote}`);
+    });
+  } else if (rawTranscript) {
+    lines.push(rawTranscript);
+  } else {
+    lines.push('(No spoken audio detected in this recording session.)');
+  }
+
+  lines.push('\n========================================================================');
+  lines.push('End of MindHive Transcript Log');
+  lines.push('========================================================================');
+
+  return lines.join('\n');
+};
+
+// Generate comprehensive factual Markdown document (optimized for manual NotebookLM import)
+export const formatMindHiveFactualMarkdown = (options: {
+  title?: string;
+  summary?: string;
+  vehiclesObserved?: VehicleObserved[];
+  individualsObserved?: IndividualObserved[];
+  signageAndSurroundings?: SignageAndSurroundings[];
+  ocrText?: string;
+  acousticEvents?: AcousticSoundEvent[];
+  entries?: TranscriptEntry[];
+  rawTranscript?: string;
+  telemetry?: SituationTelemetry;
+  findings?: string[];
+}): string => {
+  const {
+    title = 'MindHive Situational Evidence Dossier',
+    summary = '',
+    vehiclesObserved = [],
+    individualsObserved = [],
+    signageAndSurroundings = [],
+    ocrText = '',
+    acousticEvents = [],
+    entries = [],
+    rawTranscript = '',
+    telemetry,
+    findings = [],
+  } = options;
+
+  let md = `# ${title}\n\n`;
+  md += `*Generated by MindHive Situational Memory Engine on ${new Date().toLocaleString()}*\n\n`;
+  md += `> **Standard of Record**: Strictly factual, verified observations. Objective physical positions, vehicle tags, OCR signage, acoustic timestamps, and verbatim dialogue with zero speculation.\n\n`;
+
+  // Telemetry Section
+  if (telemetry) {
+    md += `## 📍 Location & Telemetry Stamp\n\n`;
+    md += `- **Landmark / Address**: ${telemetry.addressLandmark || 'Recorded Field Coordinates'}\n`;
+    if (telemetry.latitude && telemetry.longitude) {
+      md += `- **GPS Coordinates**: \`${telemetry.latitude.toFixed(6)}°, ${telemetry.longitude.toFixed(6)}°\` (Accuracy: ±${telemetry.accuracyMeters || 5}m)\n`;
+    }
+    if (telemetry.speedKmh !== null && telemetry.speedKmh !== undefined) {
+      md += `- **Observed Speed**: ${telemetry.speedKmh} km/h | Heading: ${telemetry.headingDegrees || 'N/A'}°\n`;
+    }
+    md += `- **Integrity Hash**: \`${telemetry.integrityHash}\`\n\n`;
+  }
+
+  // Factual Visual & Situation Summary
+  if (summary) {
+    md += `## 📋 Factual Situation Summary\n\n${summary}\n\n`;
+  }
+
+  // Key Factual Findings
+  if (findings.length > 0) {
+    md += `## 🔍 Key Verified Facts\n\n`;
+    findings.forEach((f) => {
+      md += `- ${f}\n`;
+    });
+    md += `\n`;
+  }
+
+  // Vehicles Observed Registry
+  if (vehiclesObserved.length > 0) {
+    md += `## 🚗 Vehicles & License Plate Registry\n\n`;
+    md += `| License Plate / Tag | Color | Make | Model | Body Style | Relative Position & Details |\n`;
+    md += `| :--- | :--- | :--- | :--- | :--- | :--- |\n`;
+    vehiclesObserved.forEach((v) => {
+      const tag = v.tagNumber || 'Obscured / Not Legible';
+      const col = v.color || 'N/A';
+      const make = v.make || 'N/A';
+      const model = v.model || 'N/A';
+      const body = v.bodyStyle || 'N/A';
+      const pos = `${v.relativePosition || ''} ${v.observableDetails ? `— ${v.observableDetails}` : ''} ${v.motionState ? `(${v.motionState})` : ''}`.trim();
+      md += `| **${tag}** | ${col} | ${make} | ${model} | ${body} | ${pos} |\n`;
+    });
+    md += `\n`;
+  }
+
+  // Individuals Observed Registry
+  if (individualsObserved.length > 0) {
+    md += `## 👤 Observed Individuals & Occupants\n\n`;
+    md += `| Role / Position | Clothing & Visual Description | Observable Physical Actions |\n`;
+    md += `| :--- | :--- | :--- |\n`;
+    individualsObserved.forEach((p) => {
+      md += `| **${p.roleOrPosition}** | ${p.visualDescription} | ${p.observableActions} |\n`;
+    });
+    md += `\n`;
+  }
+
+  // Signage, OCR & Road Conditions
+  if (signageAndSurroundings.length > 0 || ocrText) {
+    md += `## 🛑 Signage, Road Infrastructure & OCR Detected Text\n\n`;
+    if (signageAndSurroundings.length > 0) {
+      md += `| Sign / Road Feature | Exact Text / Status | Location in View |\n`;
+      md += `| :--- | :--- | :--- |\n`;
+      signageAndSurroundings.forEach((s) => {
+        md += `| **${s.type.replace('_', ' ').toUpperCase()}** | ${s.exactText} ${s.statusOrColor ? `(${s.statusOrColor})` : ''} | ${s.locationInFrame} |\n`;
+      });
+      md += `\n`;
+    }
+    if (ocrText) {
+      md += `**Raw OCR Extracted Text:**\n\`\`\`\n${ocrText}\n\`\`\`\n\n`;
+    }
+  }
+
+  // Acoustic Noise Events
+  if (acousticEvents.length > 0) {
+    md += `## 🔊 Acoustic Sound Timeline (Non-Speech Events)\n\n`;
+    md += `| Timestamp | Sound Event | Severity | Analysis & Detail |\n`;
+    md += `| :--- | :--- | :--- | :--- |\n`;
+    acousticEvents.forEach((a) => {
+      md += `| \`${a.timestamp}\` | **${a.soundType}** | \`${a.severity.toUpperCase()}\` | ${a.description} |\n`;
+    });
+    md += `\n`;
+  }
+
+  // Verbatim Chronological Transcript
+  if (entries.length > 0) {
+    md += `## 🎙️ Verbatim Chronological Dialogue\n\n`;
+    entries.forEach((e) => {
+      const spk = e.speaker ? `**[${e.speaker}]**` : '**[Speaker]**';
+      const time = e.timestamp ? `\`${e.timestamp}\`` : '';
+      const notes = [e.visualNote ? `*Visual: ${e.visualNote}*` : '', e.acousticNote ? `*Sound: ${e.acousticNote}*` : ''].filter(Boolean).join(' • ');
+      md += `${time} ${spk}: ${e.text}\n`;
+      if (notes) md += `> ${notes}\n`;
+      md += `\n`;
+    });
+  } else if (rawTranscript) {
+    md += `## 🎙️ Verbatim Dialogue\n\n\`\`\`\n${rawTranscript}\n\`\`\`\n\n`;
+  }
+
+  return md;
+};
+
+// Save session audio/video, markdown and JSON to Downloads folder
+export const saveSessionToMindHive = async (options: {
+  audioBlob?: Blob | null;
+  videoBlob?: Blob | null;
+  entries: TranscriptEntry[];
+  rawTranscript: string;
+  sourceTitle?: string;
+  duration?: string;
+  visualSummary?: string;
+  ocrText?: string;
+  vehiclesObserved?: VehicleObserved[];
+  individualsObserved?: IndividualObserved[];
+  signageAndSurroundings?: SignageAndSurroundings[];
+  acousticEvents?: AcousticSoundEvent[];
+  telemetry?: SituationTelemetry;
+  saveMedia?: boolean;
+  saveAudio?: boolean;
+  saveVideo?: boolean;
+  saveText?: boolean;
+  saveJson?: boolean;
+  saveMarkdown?: boolean;
+  notebookData?: any;
+}): Promise<{ mediaFileName?: string; textFileName?: string; jsonFileName?: string; mdFileName?: string }> => {
+  const ts = getMindHiveTimestamp();
+  const results: { mediaFileName?: string; textFileName?: string; jsonFileName?: string; mdFileName?: string } = {};
+
+  const {
+    audioBlob,
+    videoBlob,
+    entries,
+    rawTranscript,
+    sourceTitle = 'MindHive Factual Evidence Session',
+    duration = '00:00:00',
+    visualSummary = '',
+    ocrText = '',
+    vehiclesObserved = [],
+    individualsObserved = [],
+    signageAndSurroundings = [],
+    acousticEvents = [],
+    telemetry,
+    saveMedia = options.saveAudio ?? options.saveVideo ?? true,
+    saveText = true,
+    saveJson = true,
+    saveMarkdown = true,
+  } = options;
+
+  // 1. Save Factual Markdown (Directly importable into NotebookLM)
+  if (saveMarkdown) {
+    const mdContent = formatMindHiveFactualMarkdown({
+      title: sourceTitle,
+      summary: visualSummary,
+      vehiclesObserved,
+      individualsObserved,
+      signageAndSurroundings,
+      ocrText,
+      acousticEvents,
+      entries,
+      rawTranscript,
+      telemetry,
+    });
+    const mdFileName = `MindHive_FactualMemory_${ts}.md`;
+    downloadFile(mdContent, mdFileName, 'text/markdown;charset=utf-8');
+    results.mdFileName = mdFileName;
+  }
+
+  // 2. Save Structured JSON Data Log
+  if (saveJson) {
+    const jsonData = {
+      app: 'MindHive Situational Intelligence',
+      formatVersion: '3.0.0',
+      exportedAt: new Date().toISOString(),
+      sessionTitle: sourceTitle,
+      duration,
+      telemetry: telemetry || null,
+      visualSummary,
+      ocrText,
+      vehiclesObserved,
+      individualsObserved,
+      signageAndSurroundings,
+      acousticEvents,
+      rawTranscript,
+      entries,
+    };
+    const jsonFileName = `MindHive_Dossier_${ts}.json`;
+    downloadFile(JSON.stringify(jsonData, null, 2), jsonFileName, 'application/json');
+    results.jsonFileName = jsonFileName;
+  }
+
+  // 3. Save Plain Text Log
+  if (saveText && (entries.length > 0 || rawTranscript)) {
+    const textContent = formatMindHiveTranscriptLog(entries, rawTranscript, {
+      sourceTitle,
+      duration,
+      telemetry,
+    });
+    const textFileName = `MindHive_Transcript_${ts}.txt`;
+    downloadFile(textContent, textFileName, 'text/plain;charset=utf-8');
+    results.textFileName = textFileName;
+  }
+
+  // 4. Save Raw Video or Audio File
+  const mediaTarget = videoBlob || audioBlob;
+  if (saveMedia && mediaTarget && mediaTarget.size > 0) {
+    const isVideo = mediaTarget.type.startsWith('video') || (videoBlob && videoBlob.size > 0);
+    const ext = isVideo ? (mediaTarget.type.includes('mp4') ? 'mp4' : 'webm') : (mediaTarget.type.includes('mp4') ? 'mp4' : mediaTarget.type.includes('wav') ? 'wav' : 'webm');
+    const mediaFileName = `MindHive_${isVideo ? 'RawVideo' : 'RawAudio'}_${ts}.${ext}`;
+    downloadFile(mediaTarget, mediaFileName, mediaTarget.type || (isVideo ? 'video/webm' : 'audio/webm'));
+    results.mediaFileName = mediaFileName;
+  }
+
+  return results;
+};
+
+// Create a complete MindHive .ZIP archive containing raw video/audio, JSON dossier, Markdown doc, and text log
+export const createMindHiveZipBundle = async (options: {
+  audioBlob?: Blob | null;
+  videoBlob?: Blob | null;
+  entries: TranscriptEntry[];
+  rawTranscript: string;
+  sourceTitle?: string;
+  sessionTitle?: string;
+  duration?: string;
+  visualSummary?: string;
+  ocrText?: string;
+  vehiclesObserved?: VehicleObserved[];
+  individualsObserved?: IndividualObserved[];
+  signageAndSurroundings?: SignageAndSurroundings[];
+  acousticEvents?: AcousticSoundEvent[];
+  telemetry?: SituationTelemetry;
+  findings?: string[];
+  notebookData?: any;
+}): Promise<string> => {
+  const zip = new JSZip();
+  const ts = getMindHiveTimestamp();
+  const folder = zip.folder('MindHive') || zip;
+
+  const {
+    audioBlob,
+    videoBlob,
+    entries,
+    rawTranscript,
+    sourceTitle = options.sessionTitle || 'MindHive Factual Evidence Session',
+    duration = '00:00:00',
+    visualSummary = options.visualSummary || options.notebookData?.executiveSummary || '',
+    ocrText = options.ocrText || '',
+    vehiclesObserved = options.vehiclesObserved || options.notebookData?.vehiclesObserved || [],
+    individualsObserved = options.individualsObserved || options.notebookData?.individualsObserved || [],
+    signageAndSurroundings = options.signageAndSurroundings || options.notebookData?.signageAndSurroundings || [],
+    acousticEvents = options.acousticEvents || options.notebookData?.acousticEvents || [],
+    telemetry = options.telemetry,
+    findings = options.findings || options.notebookData?.keyPoints || [],
+  } = options;
+
+  // 1. Text Transcript Log
+  const textContent = formatMindHiveTranscriptLog(entries, rawTranscript, {
+    sourceTitle,
+    duration,
+    telemetry,
+  });
+  folder.file(`MindHive_Transcript_${ts}.txt`, textContent);
+
+  // 2. Factual Markdown Document (Ready for manual NotebookLM upload)
+  const mdContent = formatMindHiveFactualMarkdown({
+    title: sourceTitle,
+    summary: visualSummary,
+    vehiclesObserved,
+    individualsObserved,
+    signageAndSurroundings,
+    ocrText,
+    acousticEvents,
+    entries,
+    rawTranscript,
+    telemetry,
+    findings,
+  });
+  folder.file(`MindHive_FactualMemory_${ts}.md`, mdContent);
+
+  // 3. Structured JSON Dossier
+  const jsonContent = {
+    app: 'MindHive Situational Intelligence',
+    formatVersion: '3.0.0',
+    timestamp: new Date().toISOString(),
+    sessionTitle: sourceTitle,
+    duration,
+    telemetry: telemetry || null,
+    visualSummary,
+    ocrText,
+    vehiclesObserved,
+    individualsObserved,
+    signageAndSurroundings,
+    acousticEvents,
+    rawTranscript,
+    entries,
+  };
+  folder.file(`MindHive_Dossier_${ts}.json`, JSON.stringify(jsonContent, null, 2));
+
+  // 4. Raw Media (Single Video File containing synced audio, or standalone audio)
+  const mediaTarget = videoBlob || audioBlob;
+  if (mediaTarget && mediaTarget.size > 0) {
+    const isVideo = mediaTarget.type.startsWith('video') || (videoBlob && videoBlob.size > 0);
+    const ext = isVideo ? (mediaTarget.type.includes('mp4') ? 'mp4' : 'webm') : 'webm';
+    folder.file(`MindHive_${isVideo ? 'RawVideo' : 'RawAudio'}_${ts}.${ext}`, mediaTarget);
+  }
+
+  // 5. README Info
+  const readme = [
+    '# MindHive Situational Evidence & Running Memory Archive',
+    '',
+    `Session: ${sourceTitle}`,
+    `Created: ${new Date().toLocaleString()}`,
+    `Duration: ${duration}`,
+    `Vehicles Cataloged: ${vehiclesObserved.length}`,
+    `Individuals Cataloged: ${individualsObserved.length}`,
+    `Signage/OCR Items: ${signageAndSurroundings.length}`,
+    `Verbatim Spoken Entries: ${entries.length}`,
+    '',
+    '## Contents of this MindHive Evidence Archive:',
+    mediaTarget && mediaTarget.size > 0 ? `- Raw Media File: Single synced high-definition video/audio recording` : '',
+    `- MindHive_Dossier_${ts}.json: Complete machine-readable evidence dataset (vehicles, plates, OCR, signage, timeline)`,
+    `- MindHive_FactualMemory_${ts}.md: Clean Markdown file formatted for drag-and-drop import into NotebookLM or claim files`,
+    `- MindHive_Transcript_${ts}.txt: Timestamped verbatim transcript log`,
+    '',
+    'Note: For NotebookLM digestion, drag and drop the `MindHive_FactualMemory_*.md` or `MindHive_Dossier_*.json` directly into your notebook as a factual source document.',
+  ].filter(Boolean).join('\n');
+
+  folder.file('README.md', readme);
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  const fileName = `MindHive_Archive_${ts}.zip`;
+  downloadFile(zipBlob, fileName, 'application/zip');
+  return fileName;
+};
+
+// File System Access API: Pick / Bind a local device folder labeled 'MindHive'
+export const pickLocalMindHiveDirectory = async (): Promise<FileSystemDirectoryHandle | null> => {
+  if (typeof window !== 'undefined' && 'showDirectoryPicker' in window) {
+    try {
+      const handle = await (window as any).showDirectoryPicker({
+        id: 'mindhive-folder',
+        mode: 'readwrite',
+        startIn: 'downloads',
+      });
+      return handle as FileSystemDirectoryHandle;
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.warn('Directory picker warning:', err);
+      }
+      return null;
+    }
+  }
+  return null;
+};
+
+// Write files directly to a user-selected FileSystemDirectoryHandle
+export const writeToMindHiveDirectory = async (
+  dirHandle: FileSystemDirectoryHandle,
+  options: {
+    audioBlob?: Blob | null;
+    videoBlob?: Blob | null;
+    entries: TranscriptEntry[];
+    rawTranscript: string;
+    sourceTitle?: string;
+    duration?: string;
+    visualSummary?: string;
+    ocrText?: string;
+    vehiclesObserved?: VehicleObserved[];
+    individualsObserved?: IndividualObserved[];
+    signageAndSurroundings?: SignageAndSurroundings[];
+    acousticEvents?: AcousticSoundEvent[];
+    telemetry?: SituationTelemetry;
+  }
+): Promise<boolean> => {
+  try {
+    const ts = getMindHiveTimestamp();
+    const {
+      audioBlob,
+      videoBlob,
+      entries,
+      rawTranscript,
+      sourceTitle,
+      duration,
+      visualSummary = '',
+      ocrText = '',
+      vehiclesObserved = [],
+      individualsObserved = [],
+      signageAndSurroundings = [],
+      acousticEvents = [],
+      telemetry,
+    } = options;
+
+    // 1. Text Log
+    const textLog = formatMindHiveTranscriptLog(entries, rawTranscript, { sourceTitle, duration, telemetry });
+    const textFileHandle = await dirHandle.getFileHandle(`MindHive_Transcript_${ts}.txt`, { create: true });
+    const textWritable = await (textFileHandle as any).createWritable();
+    await textWritable.write(textLog);
+    await textWritable.close();
+
+    // 2. Markdown File
+    const mdLog = formatMindHiveFactualMarkdown({
+      title: sourceTitle,
+      summary: visualSummary,
+      vehiclesObserved,
+      individualsObserved,
+      signageAndSurroundings,
+      ocrText,
+      acousticEvents,
+      entries,
+      rawTranscript,
+      telemetry,
+    });
+    const mdFileHandle = await dirHandle.getFileHandle(`MindHive_FactualMemory_${ts}.md`, { create: true });
+    const mdWritable = await (mdFileHandle as any).createWritable();
+    await mdWritable.write(mdLog);
+    await mdWritable.close();
+
+    // 3. JSON Log
+    const jsonLog = {
+      app: 'MindHive',
+      formatVersion: '3.0.0',
+      timestamp: new Date().toISOString(),
+      sourceTitle,
+      duration,
+      telemetry: telemetry || null,
+      visualSummary,
+      ocrText,
+      vehiclesObserved,
+      individualsObserved,
+      signageAndSurroundings,
+      acousticEvents,
+      entries,
+      rawTranscript,
+    };
+    const jsonFileHandle = await dirHandle.getFileHandle(`MindHive_Dossier_${ts}.json`, { create: true });
+    const jsonWritable = await (jsonFileHandle as any).createWritable();
+    await jsonWritable.write(JSON.stringify(jsonLog, null, 2));
+    await jsonWritable.close();
+
+    // 4. Media File (Single synced video or audio)
+    const mediaTarget = videoBlob || audioBlob;
+    if (mediaTarget && mediaTarget.size > 0) {
+      const isVideo = mediaTarget.type.startsWith('video') || (videoBlob && videoBlob.size > 0);
+      const ext = isVideo ? (mediaTarget.type.includes('mp4') ? 'mp4' : 'webm') : 'webm';
+      const mediaFileHandle = await dirHandle.getFileHandle(`MindHive_${isVideo ? 'RawVideo' : 'RawAudio'}_${ts}.${ext}`, { create: true });
+      const mediaWritable = await (mediaFileHandle as any).createWritable();
+      await mediaWritable.write(mediaTarget);
+      await mediaWritable.close();
+    }
+
+    return true;
+  } catch (err) {
+    console.error('Error writing directly to MindHive directory handle:', err);
+    return false;
+  }
+};
+
+// Export complete structured evidence dossier and transcript as JSON
+export const exportMindHiveDossierJson = (
+  dossierData: any,
+  entries: TranscriptEntry[],
+  rawTranscript: string
+) => {
+  const ts = getMindHiveTimestamp();
+  const dossier = {
+    app: 'MindHive Situational Evidence Studio',
+    version: '3.0.0',
+    exportedAt: new Date().toISOString(),
+    title: dossierData?.incidentTitle || dossierData?.title || 'MindHive Evidence Dossier',
+    executiveSummary: dossierData?.executiveSituationSummary || dossierData?.summary || '',
+    keyFactualFindings: dossierData?.keyFactualFindings || dossierData?.keyTakeaways || [],
+    vehiclesObserved: dossierData?.vehiclesObserved || [],
+    individualsObserved: dossierData?.individualsObserved || [],
+    signageAndSurroundings: dossierData?.signageAndSurroundings || [],
+    ocrText: dossierData?.ocrText || '',
+    acousticEvidenceList: dossierData?.acousticEvidenceList || dossierData?.acousticEvents || [],
+    timeline: dossierData?.chronologicalTimeline || dossierData?.timeline || [],
+    telemetry: dossierData?.telemetry || dossierData?.gpsCoordinates || null,
+    chainOfCustody: dossierData?.chainOfCustody || null,
+    entryCount: entries.length,
+    rawTranscript: rawTranscript || '',
+    entries: entries || [],
+  };
+
+  const fileName = `MindHive_Dossier_${ts}.json`;
+  downloadFile(JSON.stringify(dossier, null, 2), fileName, 'application/json');
+  return fileName;
+};
+
+// Export formatted factual Markdown document
+export const exportMindHiveMarkdownDoc = (
+  dossierData: any,
+  entries: TranscriptEntry[],
+  rawTranscript = ''
+) => {
+  const ts = getMindHiveTimestamp();
+  const md = formatMindHiveFactualMarkdown({
+    title: dossierData?.incidentTitle || dossierData?.title || 'MindHive Session',
+    summary: dossierData?.executiveSituationSummary || dossierData?.summary || '',
+    vehiclesObserved: dossierData?.vehiclesObserved || [],
+    individualsObserved: dossierData?.individualsObserved || [],
+    signageAndSurroundings: dossierData?.signageAndSurroundings || [],
+    ocrText: dossierData?.ocrText || '',
+    acousticEvents: dossierData?.acousticEvidenceList || dossierData?.acousticEvents || [],
+    entries,
+    rawTranscript,
+    telemetry: dossierData?.telemetry || null,
+    findings: dossierData?.keyFactualFindings || [],
+  });
+
+  const fileName = `MindHive_FactualMemory_${ts}.md`;
+  downloadFile(md, fileName, 'text/markdown;charset=utf-8');
+  return fileName;
+};
+
+// Parse an imported JSON file for MindHive session and entries
+export const parseMindHiveJsonFile = async (file: File): Promise<{
+  dossierData?: any;
+  notebookData?: any;
+  entries?: TranscriptEntry[];
+  rawTranscript?: string;
+  title?: string;
+  vehiclesObserved?: VehicleObserved[];
+  individualsObserved?: IndividualObserved[];
+  signageAndSurroundings?: SignageAndSurroundings[];
+  visualSummary?: string;
+  ocrText?: string;
+  acousticEvents?: AcousticSoundEvent[];
+}> => {
+  const text = await file.text();
+  const parsed = JSON.parse(text);
+
+  const entries: TranscriptEntry[] = Array.isArray(parsed.entries)
+    ? parsed.entries.map((e: any, idx: number) => ({
+        id: e.id || `entry-import-${idx}-${Date.now()}`,
+        speaker: e.speaker || 'Speaker',
+        text: e.text || '',
+        timestamp: e.timestamp || '',
+        confidence: e.confidence || 0.95,
+        visualNote: e.visualNote,
+        acousticNote: e.acousticNote,
+      }))
+    : [];
+
+  const rawTranscript = parsed.rawTranscript || entries.map((e) => `${e.speaker}: ${e.text}`).join('\n');
+  const title = parsed.sessionTitle || parsed.incidentTitle || parsed.title || file.name.replace(/\.[^/.]+$/, '');
+  const vehiclesObserved: VehicleObserved[] = parsed.vehiclesObserved || [];
+  const individualsObserved: IndividualObserved[] = parsed.individualsObserved || [];
+  const signageAndSurroundings: SignageAndSurroundings[] = parsed.signageAndSurroundings || [];
+  const visualSummary = parsed.visualSummary || parsed.executiveSituationSummary || parsed.summary || '';
+  const ocrText = parsed.ocrText || '';
+  const acousticEvents: AcousticSoundEvent[] = parsed.acousticEvents || parsed.acousticEvidenceList || [];
+
+  return {
+    dossierData: parsed,
+    notebookData: parsed,
+    entries,
+    rawTranscript,
+    title,
+    vehiclesObserved,
+    individualsObserved,
+    signageAndSurroundings,
+    visualSummary,
+    ocrText,
+    acousticEvents,
+  };
+};

@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 2. Validation Blueprint: ForensicSession
+    function isValidForensicSession(data) {
+      let requiredKeys = [
+        'ownerId',
+        'title',
+        'status',
+        'surroundingsSummary',
+        'integrityHash',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerId',
+        'title',
+        'incidentType',
+        'status',
+        'locationText',
+        'surroundingsSummary',
+        'ocrSignsSummary',
+        'detectedTagsSummary',
+        'objectsSummary',
+        'transcriptSummary',
+        'integrityHash',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 300 &&
+        data.status is string &&
+        (data.status == 'active' || data.status == 'archived') &&
+        data.surroundingsSummary is string &&
+        data.surroundingsSummary.size() <= 5000 &&
+        data.integrityHash is string &&
+        data.integrityHash.size() >= 1 &&
+        data.integrityHash.size() <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        (!('incidentType' in data) || (data.incidentType is string && data.incidentType.size() <= 100)) &&
+        (!('locationText' in data) || (data.locationText is string && data.locationText.size() <= 500)) &&
+        (!('ocrSignsSummary' in data) || (data.ocrSignsSummary is string && data.ocrSignsSummary.size() <= 5000)) &&
+        (!('detectedTagsSummary' in data) || (data.detectedTagsSummary is string && data.detectedTagsSummary.size() <= 2000)) &&
+        (!('objectsSummary' in data) || (data.objectsSummary is string && data.objectsSummary.size() <= 3000)) &&
+        (!('transcriptSummary' in data) || (data.transcriptSummary is string && data.transcriptSummary.size() <= 10000));
+    }
+
+    // 3. Validation Blueprint: ForensicObservation
+    function isValidForensicObservation(data, parentSessionId) {
+      let requiredKeys = [
+        'ownerId',
+        'sessionId',
+        'timestampStr',
+        'surroundingsDescription',
+        'createdAt'
+      ];
+      let allowedKeys = [
+        'ownerId',
+        'sessionId',
+        'timestampStr',
+        'cameraMode',
+        'surroundingsDescription',
+        'recognizedObjects',
+        'signsAndOcr',
+        'tagNumbers',
+        'individualsDescription',
+        'audioTranscript',
+        'acousticNotes',
+        'gpsLocation',
+        'createdAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys) &&
+        data.keys().hasOnly(allowedKeys) &&
+        data.ownerId is string &&
+        data.ownerId.size() >= 1 &&
+        data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ownerId == request.auth.uid &&
+        data.sessionId is string &&
+        data.sessionId.size() >= 1 &&
+        data.sessionId.size() <= 128 &&
+        data.sessionId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.sessionId == parentSessionId &&
+        data.timestampStr is string &&
+        data.timestampStr.size() >= 1 &&
+        data.timestampStr.size() <= 50 &&
+        data.surroundingsDescription is string &&
+        data.surroundingsDescription.size() >= 1 &&
+        data.surroundingsDescription.size() <= 4000 &&
+        data.createdAt == request.time &&
+        (!('cameraMode' in data) || (data.cameraMode is string && data.cameraMode.size() <= 64)) &&
+        (!('recognizedObjects' in data) || (data.recognizedObjects is string && data.recognizedObjects.size() <= 2000)) &&
+        (!('signsAndOcr' in data) || (data.signsAndOcr is string && data.signsAndOcr.size() <= 2000)) &&
+        (!('tagNumbers' in data) || (data.tagNumbers is string && data.tagNumbers.size() <= 1000)) &&
+        (!('individualsDescription' in data) || (data.individualsDescription is string && data.individualsDescription.size() <= 2000)) &&
+        (!('audioTranscript' in data) || (data.audioTranscript is string && data.audioTranscript.size() <= 3000)) &&
+        (!('acousticNotes' in data) || (data.acousticNotes is string && data.acousticNotes.size() <= 1000)) &&
+        (!('gpsLocation' in data) || (data.gpsLocation is string && data.gpsLocation.size() <= 300));
+    }
+
+    // 4. Collection Rules: /forensicSessions/{sessionId}
+    match /forensicSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidForensicSession(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidForensicSession(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().integrityHash == existing().integrityHash &&
+        existing().status != 'archived' &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action 1: Live Surveillance Telemetry Append
+          (incoming().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'locationText',
+              'surroundingsSummary',
+              'ocrSignsSummary',
+              'detectedTagsSummary',
+              'objectsSummary',
+              'transcriptSummary',
+              'updatedAt'
+            ])) ||
+          // Action 2: Seal & Archive Session
+          (incoming().status == 'archived' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'surroundingsSummary',
+              'ocrSignsSummary',
+              'detectedTagsSummary',
+              'objectsSummary',
+              'transcriptSummary',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().ownerId == request.auth.uid;
+
+      // 5. Subcollection Rules: /forensicSessions/{sessionId}/observations/{observationId}
+      match /observations/{observationId} {
+        allow get: if isSignedIn() &&
+          isValidId(sessionId) &&
+          isValidId(observationId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/forensicSessions/$(sessionId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+          existing().ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(sessionId) &&
+          isValidId(observationId) &&
+          isValidForensicObservation(incoming(), sessionId) &&
+          exists(/databases/$(database)/documents/forensicSessions/$(sessionId)) &&
+          get(/databases/$(database)/documents/forensicSessions/$(sessionId)).data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/forensicSessions/$(sessionId)).data.status == 'active';
+
+        // Observations are immutable forensic evidence logs once created
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+          isValidId(sessionId) &&
+          isValidId(observationId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/forensicSessions/$(sessionId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "MindHive - Situational Memory & Incident Evidence AI",
+  "description": "Situational memory & incident evidence gathering program utilizing camera, microphone, acoustic sound anomaly detection, accelerometer shock sensors, and GPS telemetry for Incident Reports and Recordings.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="50%" stop-color="#7c3aed" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  <!-- Dark Rounded App Icon Background -->
+  <rect width="512" height="512" rx="110" fill="#090d16" />
+  <rect width="504" height="504" x="4" y="4" rx="106" fill="none" stroke="#4f46e5" stroke-width="4" opacity="0.4" />
+  
+  <!-- Outer Honeycomb / Hexagon -->
+  <polygon points="256,60 416,152 416,336 256,428 96,336 96,152" fill="none" stroke="url(#grad)" stroke-width="14" stroke-linejoin="round" />
+  
+  <!-- Inner Hexagon -->
+  <polygon points="256,104 376,173 376,311 256,380 136,311 136,173" fill="#1e1b4b" opacity="0.6" stroke="#6366f1" stroke-width="4" stroke-linejoin="round" />
+  
+  <!-- Mind Hive Audio Waves -->
+  <g fill="url(#grad)" filter="url(#glow)">
+    <!-- Bar 1 -->
+    <rect x="180" y="220" width="12" height="72" rx="6" />
+    <!-- Bar 2 -->
+    <rect x="206" y="180" width="12" height="152" rx="6" />
+    <!-- Bar 3 (Center Mic / Wave) -->
+    <rect x="232" y="150" width="14" height="212" rx="7" />
+    <!-- Bar 4 (Center) -->
+    <rect x="266" y="150" width="14" height="212" rx="7" />
+    <!-- Bar 5 -->
+    <rect x="294" y="180" width="12" height="152" rx="6" />
+    <!-- Bar 6 -->
+    <rect x="320" y="220" width="12" height="72" rx="6" />
+  </g>
+  
+  <!-- Microphone Base Accent -->
+  <circle cx="256" cy="460" r="10" fill="#06b6d4" />
+</svg>

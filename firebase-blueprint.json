@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "ForensicSession": {
+      "title": "ForensicSession",
+      "description": "A forensic situational surveillance session recorded by the user with 360 camera and microphone telemetry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated user who owns this forensic session."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Title of the forensic surveillance session."
+        },
+        "incidentType": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Category of emergency or incident."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "maxLength": 32,
+          "description": "Lifecycle status of the session."
+        },
+        "locationText": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Formatted GPS coordinates or landmark."
+        },
+        "surroundingsSummary": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Cumulative forensic description of surroundings from 360 cameras."
+        },
+        "ocrSignsSummary": {
+          "type": "string",
+          "maxLength": 5000,
+          "description": "Recorded street signs, speed limits, and OCR text."
+        },
+        "detectedTagsSummary": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Recorded vehicle license plate tag numbers and descriptions."
+        },
+        "objectsSummary": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Recognized objects, vehicles, and individuals."
+        },
+        "transcriptSummary": {
+          "type": "string",
+          "maxLength": 10000,
+          "description": "Cumulative verbatim audio transcript and acoustic events."
+        },
+        "integrityHash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Cryptographic chain-of-custody hash."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "status",
+        "surroundingsSummary",
+        "integrityHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ForensicObservation": {
+      "title": "ForensicObservation",
+      "description": "Individual timestamped live AI forensic observation frame from 360 camera and microphone stream.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authenticated user who owns this observation."
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent forensic session ID."
+        },
+        "timestampStr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Formatted timestamp HH:MM:SS."
+        },
+        "cameraMode": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Camera configuration (e.g. 360_dual_front_back)."
+        },
+        "surroundingsDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Detailed forensic description of surroundings."
+        },
+        "recognizedObjects": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Recognized objects and vehicles in frame."
+        },
+        "signsAndOcr": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Signs, text, and OCR read from frame."
+        },
+        "tagNumbers": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Vehicle license plates and tag numbers."
+        },
+        "individualsDescription": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Observed individuals in outward or cabin camera."
+        },
+        "audioTranscript": {
+          "type": "string",
+          "maxLength": 3000,
+          "description": "Simultaneous verbatim speech transcript."
+        },
+        "acousticNotes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Detected acoustic events (horns, sirens, impacts)."
+        },
+        "gpsLocation": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "GPS coordinates at moment of capture."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when observation was logged."
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "timestampStr",
+        "surroundingsDescription",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/forensicSessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/ForensicSession"
+      },
+      "description": "Top-level collection of user forensic surveillance sessions."
+    },
+    "/forensicSessions/{sessionId}/observations/{observationId}": {
+      "schema": {
+        "$ref": "#/entities/ForensicObservation"
+      },
+      "description": "Subcollection of timestamped 360 visual and audio forensic observations belonging to a session."
+    }
+  }
+}
