@@ -68,4 +68,4 @@ npm run dev
 npm run build
 ```
 
-Production static assets are emitted to `dist/` (upload `dist/` excluding `server.cjs` and `server.cjs.map` to `fritbjornlabs/clickandbuilds/MindHive/app`; never overwrite `index.html` or `emblem.webp` in `fritbjornlabs/clickandbuilds/`).
+Production static assets are emitted to `dist/` (upload `dist/` excluding `server.cjs` and `server.cjs.map` to your webhost's `MindHive/app/` subpath; never overwrite root `index.html` or `emblem.webp`).
