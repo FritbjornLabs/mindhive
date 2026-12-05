@@ -588,7 +588,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               If you download, clone, build, or run this repository, you do so at your own risk and are responsible for complying with all applicable third-party licenses, terms, and local laws. This software is provided <strong className="text-slate-200">&ldquo;AS IS&rdquo;</strong>, without warranties or conditions of any kind, either express or implied.
             </p>
             <p className="text-[11px] text-slate-500 leading-relaxed pt-1 border-t border-slate-900">
-              Full License, Source Disclosure, Recording/Consent &amp; Risk Disclosures:{' '}
+              Apache-2.0 License, Master Legal &amp; Risk Disclosures:{' '}
               <a
                 href="https://fritbjornlabs.com/license.html"
                 target="_blank"
@@ -596,6 +596,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 className="text-cyan-400 hover:underline"
               >
                 fritbjornlabs.com/license.html
+              </a>
+              {' '}&bull; Privacy Policy &amp; Google Limited Use:{' '}
+              <a
+                href="https://fritbjornlabs.com/privacy.html"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-cyan-400 hover:underline"
+              >
+                fritbjornlabs.com/privacy.html
               </a>
               {' '}&bull; Contact:{' '}
               <a href="mailto:fritbjorn@fritbjornlabs.com" className="text-cyan-400 hover:underline">
