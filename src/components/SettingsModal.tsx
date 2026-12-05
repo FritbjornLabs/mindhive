@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AppSettings, BatteryState } from '../types';
 import { testGeminiConnection, DEFAULT_GEMINI_MODEL } from '../utils/clientGemini';
 import { activeFirebaseProjectId } from '../utils/firebaseCloud';
+import { getStoredLegalAgreement, revokeLegalAgreement } from './LegalAgreementGate';
 import {
   Settings,
   X,
@@ -575,9 +576,29 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Section 6: Third-Party Non-Affiliation & Disclaimer */}
           <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
-            <h3 className="font-bold text-slate-100 uppercase text-xs tracking-wider">
-              Third-Party Non-Affiliation &amp; Disclaimer
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-slate-100 uppercase text-xs tracking-wider">
+                Third-Party Non-Affiliation &amp; Legal Agreement
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  revokeLegalAgreement();
+                }}
+                className="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-amber-950/60 hover:text-amber-200 text-slate-300 border border-slate-700 text-[10px] font-mono uppercase tracking-wider transition-colors"
+              >
+                Review / Revoke Agreement
+              </button>
+            </div>
+            {(() => {
+              const rec = getStoredLegalAgreement();
+              return rec ? (
+                <div className="text-[10px] font-mono text-emerald-400/90">
+                  Pre-use agreement accepted ({rec.version}) on {new Date(rec.acceptedAt).toLocaleString()}
+                </div>
+              ) : null;
+            })()}
             <p className="text-[11px] text-slate-400 leading-relaxed">
               Fritbjörn Labs and MindHive Systems are independent projects and are <strong className="text-slate-200">not</strong> affiliated with, endorsed by, sponsored by, or officially associated with <strong className="text-slate-200">Google</strong> (including <strong className="text-slate-200">Gemini</strong> and <strong className="text-slate-200">Gemma</strong>), <strong className="text-slate-200">Ollama</strong>, any <strong className="text-slate-200">CLI</strong> tools or vendors, or any other third-party entity, software project, model, or service.
             </p>

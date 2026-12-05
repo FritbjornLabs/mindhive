@@ -24,6 +24,7 @@ For the complete **Master Legal Notice, Apache-2.0 License, Public Source & Priv
 MindHive runs as a **static BYOK (Bring Your Own Key) PWA** in production on `fritbjornlabs.com`, executing all AI inference directly in the browser via `src/utils/clientGemini.ts` using the user's Google AI Studio API key stored locally in `localStorage['user_gemini_api_key']`.
 
 ### Consolidated 2-Screen UI
+- **`src/components/LegalAgreementGate.tsx`** — Mandatory pre-use clickwrap gate (wrapping `<App />` in `src/main.tsx`) that prevents camera, microphone, GPS, speech, Wake Lock, and cloud initialization until the user explicitly confirms all 3 required legal, recording-consent, safety, and non-affiliation acknowledgements (versioned in `localStorage['mindhive_legal_agreement_v1']` and revocable anytime from **Settings**).
 - **`src/App.tsx`** — 2-tab shell (`capture` | `vault`), Wake Lock, battery telemetry, Firebase Auth/Firestore sync, and local IndexedDB vault state.
 - **`src/components/CompactHeader.tsx`** — Compact top bar with live mic/recording/GPS/battery indicators, Car Bluetooth Safe toggle, Cloud sign-in, and Settings.
 - **`src/components/UnifiedCapture.tsx`** — Always-on Front + Back split-screen viewfinder (with graceful single-sensor fallback + `Flip`, `Lite`, and `Audio` modes), free live Web Speech-to-Text, crash-proof chunked recording, 1-tap `Emergency` SOS, manual `AI Scan` default ($0 AI cost during everyday driving) with optional `Auto 15s` toggle, and live forensic evidence feed (`clientVisionObserve`, `clientVisionChat`).
