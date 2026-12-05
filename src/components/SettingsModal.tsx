@@ -572,6 +572,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Section 6: Third-Party Non-Affiliation & Disclaimer */}
+          <div className="p-4 bg-slate-950/70 rounded-xl border border-slate-800 space-y-2">
+            <h3 className="font-bold text-slate-100 uppercase text-xs tracking-wider">
+              Third-Party Non-Affiliation &amp; Disclaimer
+            </h3>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Fritbjörn Labs and MindHive Systems are independent projects and are <strong className="text-slate-200">not</strong> affiliated with, endorsed by, sponsored by, or officially associated with <strong className="text-slate-200">Google</strong> (including <strong className="text-slate-200">Gemini</strong> and <strong className="text-slate-200">Gemma</strong>), <strong className="text-slate-200">Ollama</strong>, any <strong className="text-slate-200">CLI</strong> tools or vendors, or any other third-party entity, software project, model, or service.
+            </p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              All third-party trademarks, trade names, and logos belong to their respective owners. References to third-party tools, models, or services describe compatibility or user-configured integrations only and do not imply any partnership, sponsorship, or warranty by those third parties.
+            </p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              If you download, clone, build, or run this repository, you do so at your own risk and are responsible for complying with all applicable third-party licenses, terms, and local laws. This software is provided <strong className="text-slate-200">&ldquo;AS IS&rdquo;</strong>, without warranties or conditions of any kind, either express or implied.
+            </p>
+          </div>
         </div>
 
         {/* Modal Footer */}
