@@ -1,5 +1,5 @@
 // MindHive Service Worker — Network-First HTML (prevents stale JS bundles) + Offline Fallback
-const CACHE_NAME = 'mindhive-offline-v8';
+const CACHE_NAME = 'mindhive-offline-v9';
 const STATIC_ASSETS = [
   './',
   './index.html',
